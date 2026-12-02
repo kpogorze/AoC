@@ -1,6 +1,7 @@
 import {
   add,
   allNeighborDirs,
+  and,
   apply,
   asc,
   bfs,
@@ -12,6 +13,7 @@ import {
   desc,
   dfs,
   difference,
+  div,
   divideWether,
   end,
   enumerate,
@@ -60,6 +62,7 @@ import {
   scan,
   sequence,
   shift,
+  some,
   sort,
   split,
   splitByLine,
