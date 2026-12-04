@@ -8,5 +8,8 @@
   "editor.defaultFormatter": "esbenp.prettier-vscode",
   "editor.formatOnSave": true,
   "prettier.singleQuote": true,
-  "javascript.inlayHints.parameterNames.enabled": "none"
+  "js/ts.inlayHints.parameterNames.enabled": "none",
+  "github.copilot.enable": {
+    "*": false
+  }
 }
