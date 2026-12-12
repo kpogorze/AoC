@@ -1,88 +1,19 @@
 import {
-  add,
-  allNeighborDirs,
-  and,
-  apply,
-  asc,
-  bfs,
-  call,
-  cartesian,
   construct,
-  copy,
-  count,
-  desc,
-  dfs,
-  difference,
-  div,
-  divideWether,
   end,
-  enumerate,
   eq,
-  every,
   exec,
   filter,
-  find,
-  flatMap,
-  flatten,
-  flip,
-  gcd,
-  getAllNeighbors,
   getPointValue,
   getStrictNeighbors,
   hash,
-  I,
-  intersection,
-  invoke,
-  join,
-  K,
-  lcm,
-  log,
   map,
-  mapFn,
-  mapObject,
-  match,
-  max,
-  memoize,
-  min,
-  mul,
-  multiply,
-  negate,
-  or,
-  orElse,
-  pairwise,
   parseGrid,
-  pick,
   pipe,
-  pluck,
-  priorityQueue,
-  range,
-  reduce,
-  reverse,
-  rotate,
-  scan,
-  sequence,
-  shift,
-  some,
-  sort,
-  split,
-  splitByLine,
-  splitEvery,
   spreadGrid,
   start,
-  strictNeighborDirs,
-  sub,
   sum,
-  symmetricDifference,
-  take,
-  toArray,
-  toInt,
-  toInts,
   translate,
-  transpose,
-  traverse,
-  union,
-  unique,
-  zip,
 } from 'utils';
 
 const directions = {
@@ -90,13 +21,6 @@ const directions = {
   east: [0, 1],
   south: [1, 0],
   west: [0, -1],
-};
-
-const reverseDirections = {
-  north: 'south',
-  east: 'west',
-  south: 'north',
-  west: 'east',
 };
 
 const acceptableElements = {
@@ -181,26 +105,6 @@ export const first = pipe(
   sum,
 );
 
-function getReachableFromStart(grid) {
-  const visited = new Set();
-  const toCheck = [[0, 0]];
-
-  while (toCheck.length) {
-    const currentPos = toCheck.pop();
-    const currentEl = getPointValue(grid, currentPos);
-
-    if (currentEl === '.') continue;
-
-    visited.add(hash(currentPos));
-    elementDirs[currentEl]
-      .map((dir) => translate(currentPos, directions[dir]))
-      .filter((pos) => !visited.has(hash(pos)))
-      .forEach((pos) => toCheck.push(pos));
-  }
-
-  return visited;
-}
-
 export const second = pipe(
   parseInput,
   (grid) => {
@@ -244,163 +148,140 @@ export const second = pipe(
     return grid;
   },
   (grid) => {
-    const fullGridSize = spreadGrid(grid).filter(([, el]) => el !== '#').length;
-    const toCheck = [[copy(grid), getReachableFromStart(grid)]];
+    const pointsToFill = exec(
+      grid,
+      spreadGrid,
+      filter(pipe(end, eq('.'))),
+      map(start),
+    );
 
-    while (toCheck.length) {
-      const [currentGrid, path] = toCheck.pop();
+    const pairings = exec(
+      pointsToFill,
+      map((pos) => {
+        const matchingNeighbors = Object.entries(directions)
+          .map(([dir, delta]) => [dir, translate(pos, delta)])
+          .filter(([dir, pos]) =>
+            acceptableElements[dir].includes(getPointValue(grid, pos)),
+          )
+          .map(end);
 
-      console.log(currentGrid.map((row) => row.join('')).join('\n'));
+        if (matchingNeighbors.length === 1) {
+          const visited = new Set([hash(pos)]);
+          let currentPos = matchingNeighbors[0];
+          let currentEl = getPointValue(grid, currentPos);
 
-      const nextToMatch = spreadGrid(currentGrid).find(([, el]) => el === '.');
+          while (!eq(currentEl, '.')) {
+            visited.add(hash(currentPos));
+            currentPos = elementDirs[currentEl]
+              .map((dir) => directions[dir])
+              .map((delta) => translate(currentPos, delta))
+              .filter((pos) => !visited.has(hash(pos)))[0];
+            currentEl = getPointValue(grid, currentPos);
+          }
 
-      if (!nextToMatch) {
-        // const fullGridSize = spreadGrid(grid).filter(
-        //   ([, el]) => el !== '#',
-        // ).length;
-        // const visited = new Set([hash([0, 0])]);
-        // let currentPos = [0, 1];
-        // let count = 1;
+          return [hash(pos), currentPos];
+        }
 
-        // while (!eq(currentPos, [1, 0])) {
-        //   const currentEl = getPointValue(currentGrid, currentPos);
-        //   visited.add(hash(currentPos));
-        //   currentPos = elementDirs[currentEl]
-        //     .map((dir) => directions[dir])
-        //     .map((delta) => translate(currentPos, delta))
-        //     .filter((pos) => !visited.has(hash(pos)))[0];
-        //   count += 1;
-        // }
-        // console.log(currentGrid.map((row) => row.join('')).join('\n'));
-        // console.log(count, fullGridSize);
-        // if (count != fullGridSize - 1) continue;
-        return currentGrid;
-      }
+        return [pos];
+      }),
+      filter((el) => el.length === 2),
+      construct(Map),
+    );
 
-      const [currentPos] = nextToMatch;
+    while (pointsToFill.length) {
+      const currentPos = pointsToFill.shift();
 
       const matchingDirs = Object.entries(directions)
         .map(([dir, delta]) => [dir, translate(currentPos, delta)])
         .filter(([dir, pos]) =>
-          acceptableElements[dir].includes(getPointValue(currentGrid, pos)),
+          acceptableElements[dir].includes(getPointValue(grid, pos)),
         )
         .map(start);
       const unknownDirs = Object.entries(directions)
         .map(([dir, delta]) => [dir, translate(currentPos, delta)])
-        .filter(([dir, pos]) => getPointValue(currentGrid, pos) === '.')
+        .filter(([dir, pos]) => getPointValue(grid, pos) === '.')
+        .filter(([dir, pos]) =>
+          pairings.size > 2 ? !eq(pairings.get(hash(pos)), currentPos) : true,
+        )
         .map(start);
 
-      if (matchingDirs.length > 2) continue;
-      if (matchingDirs.length + unknownDirs.length < 2) continue;
+      if (matchingDirs.length > 2) throw 'should not happen';
+      if (matchingDirs.length + unknownDirs.length < 2)
+        throw 'should not happen';
 
       if (matchingDirs.length === 2) {
-        if (
-          matchingDirs
-            .map((dir) => translate(currentPos, directions[dir]))
-            .every((pos) => path.has(hash(pos))) &&
-          path.size < fullGridSize - 1
-        ) {
-          continue;
-        }
-        const nextGrid = copy(currentGrid);
-        nextGrid[currentPos[0]][currentPos[1]] = fitToNeigbors(matchingDirs);
-        toCheck.push([nextGrid, getReachableFromStart(nextGrid)]);
+        grid[currentPos[0]][currentPos[1]] = fitToNeigbors(matchingDirs);
         continue;
       }
-      if (matchingDirs.length === 1) {
-        unknownDirs
-          .map((d) => fitToNeigbors([matchingDirs[0], d]))
-          .forEach((el) => {
-            const nextGrid = copy(currentGrid);
-            nextGrid[currentPos[0]][currentPos[1]] = el;
-            toCheck.push([nextGrid, getReachableFromStart(nextGrid)]);
-          });
+      if (matchingDirs.length === 1 && unknownDirs.length === 1) {
+        grid[currentPos[0]][currentPos[1]] = fitToNeigbors(
+          matchingDirs.concat(unknownDirs),
+        );
+        const connection = translate(currentPos, directions[unknownDirs[0]]);
+
+        if (pairings.has(hash(connection))) {
+          const newStart = pairings.get(hash(currentPos));
+          const newEnd = pairings.get(hash(connection));
+
+          pairings.delete(hash(currentPos));
+          pairings.delete(hash(connection));
+          pairings.set(hash(newStart), newEnd);
+          pairings.set(hash(newEnd), newStart);
+        } else {
+          const currentStart = pairings.get(hash(currentPos));
+
+          pairings.set(hash(currentStart), connection);
+          pairings.set(hash(connection), currentStart);
+          pairings.delete(hash(currentPos));
+        }
+
+        continue;
       }
-      if (matchingDirs.length === 0) {
-        cartesian(unknownDirs, unknownDirs)
-          .map(fitToNeigbors)
-          .filter(Boolean)
-          .forEach((el) => {
-            const nextGrid = copy(currentGrid);
-            nextGrid[currentPos[0]][currentPos[1]] = el;
-            toCheck.push([nextGrid, getReachableFromStart(nextGrid)]);
-          });
+      if (matchingDirs.length === 0 && unknownDirs.length === 2) {
+        const [a, b] = unknownDirs.map((dir) =>
+          translate(currentPos, directions[dir]),
+        );
+
+        if (pairings.has(hash(a)) && pairings.has(hash(b))) {
+          if (eq(pairings.get(hash(a)), b)) {
+            pointsToFill.push(currentPos);
+            continue;
+          }
+
+          const newStart = pairings.get(hash(a));
+          const newEnd = pairings.get(hash(b));
+
+          pairings.delete(hash(a));
+          pairings.delete(hash(b));
+          pairings.set(hash(newStart), newEnd);
+          pairings.set(hash(newEnd), newStart);
+        } else if (pairings.has(hash(a))) {
+          const newStart = pairings.get(hash(a));
+          pairings.delete(hash(a));
+          pairings.set(hash(newStart), b);
+          pairings.set(hash(b), newStart);
+        } else if (pairings.has(hash(b))) {
+          const newEnd = pairings.get(hash(b));
+          pairings.delete(hash(b));
+          pairings.set(hash(newEnd), a);
+          pairings.set(hash(a), newEnd);
+        } else {
+          pairings.set(hash(a), b);
+          pairings.set(hash(b), a);
+        }
+        grid[currentPos[0]][currentPos[1]] = fitToNeigbors(unknownDirs);
+
+        continue;
       }
+
+      pointsToFill.push(currentPos);
     }
+
+    return grid;
   },
-  log,
   spreadGrid,
   filter(([, el]) => el !== '.'),
   filter(([, el]) => el !== '#'),
   map(([[x, y], el]) => tileCost[el] * (1 + x + 1000 * y)),
   sum,
-  // (grid) => {
-  //   const fullGridSize = spreadGrid(grid).filter(([, el]) => el !== '#').length;
-
-  //   log(spreadGrid(grid).filter(([, el]) => el === '.').length);
-
-  //   // position, path length, previous dir, cost
-  //   const toCheck = [
-  //     [
-  //       [0, 1],
-  //       'east',
-  //       tileCost[getPointValue(grid, [0, 0])],
-  //       new Set([hash([0, 0])]),
-  //     ],
-  //   ];
-
-  //   while (toCheck.length) {
-  //     // while (false) {
-  //     const [currentPos, dir, totalCost, visited] = toCheck.shift();
-
-  //     const previousElDir = reverseDirections[dir];
-
-  //     const matchingDirs = Object.entries(directions)
-  //       .map(([dir, delta]) => [dir, translate(currentPos, delta)])
-  //       .filter(([dir, pos]) => !visited.has(hash(pos)))
-  //       .filter(([dir, pos]) =>
-  //         acceptableElements[dir].includes(getPointValue(grid, pos)),
-  //       )
-  //       .map(start);
-  //     const unknownDirs = Object.entries(directions)
-  //       .map(([dir, delta]) => [dir, translate(currentPos, delta)])
-  //       .filter(([dir, pos]) => !visited.has(hash(pos)))
-  //       .filter(([dir, pos]) => getPointValue(grid, pos) === '.')
-  //       .map(start);
-
-  //     if (eq(currentPos, [1, 0]) && visited.size === fullGridSize - 1) {
-  //       const currentEl = fitToNeigbors([previousElDir, 'north']);
-
-  //       return totalCost + tileCost[currentEl] * 2;
-  //     }
-
-  //     const currentEl = getPointValue(grid, currentPos);
-
-  //     if (currentEl === '.') {
-  //       matchingDirs.concat(unknownDirs).forEach((dir) => {
-  //         const currentEl = fitToNeigbors([previousElDir, dir]);
-  //         const nextPos = translate(currentPos, directions[dir]);
-  //         toCheck.push([
-  //           nextPos,
-  //           dir,
-  //           totalCost +
-  //             tileCost[currentEl] * (1 + currentPos[0] + 1000 * currentPos[1]),
-  //           new Set([...visited.values(), hash(currentPos)]),
-  //         ]);
-  //       });
-  //     } else {
-  //       const nextDir = elementDirs[currentEl].filter(
-  //         (dir) => dir !== previousElDir,
-  //       )[0];
-  //       const nextPos = translate(currentPos, directions[nextDir]);
-  //       toCheck.push([
-  //         nextPos,
-  //         nextDir,
-  //         totalCost +
-  //           tileCost[currentEl] * (1 + currentPos[0] + 1000 * currentPos[1]),
-  //         new Set([...visited.values(), hash(currentPos)]),
-  //       ]);
-  //     }
-  //   }
-  // },
 );
